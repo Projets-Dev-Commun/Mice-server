@@ -1,6 +1,10 @@
 name: Go Test enpoints
 run-name: ${{ github.actor }} is running test
-on: [push, workflow_dispatch]
+on: 
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
 
 
 jobs:
