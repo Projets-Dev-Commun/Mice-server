@@ -1,0 +1,26 @@
+name: Go Test enpoints
+run-name: ${{ github.actor }} is running test
+on: [push]
+
+
+jobs:
+  build:
+    runs-on: self-hosted
+    
+    steps:
+      - uses: action/checkout@v6
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v6.4.0
+        with:
+          go-version: '1.23.x'
+      
+      - name: Install dependencies
+        run: |
+          go get .
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Test with Go CLI
+        run: go test
