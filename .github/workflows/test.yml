@@ -12,7 +12,7 @@ jobs:
     runs-on: self-hosted
     
     steps:
-      - uses: action/checkout@v6
+      - uses: actions/checkout@v6
 
       - name: Setup Go environment
         uses: actions/setup-go@v6.4.0
