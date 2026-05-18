@@ -26,8 +26,22 @@ func getMessages(c *gin.Context) {
 }
 
 func main() {
-	router := gin.Default()
-	router.GET("/msg", getMessages)
+	if err := generateOrLoadKeys(); err != nil {
+        panic("ECDSA key: " + err.Error())
+    }
+
+    router := gin.Default()
+
+    // Routes publiques
+    router.POST("/register", RegisterHandler)
+    router.POST("/login", LoginHandler)
+
+    // Routes protégées — AuthMiddleware appliqué au groupe
+    protected := router.Group("/")
+    protected.Use(AuthMiddleware())
+    {
+        protected.GET("/messages", getMessages)
+    }
 
 	router.Run("localhost:4242")
 }
