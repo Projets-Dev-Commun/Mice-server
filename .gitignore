@@ -31,5 +31,5 @@ go.work.sum
 # .idea/
 # .vscode/
 
-go.mod
-go.sum
+# Local database
+users.json
