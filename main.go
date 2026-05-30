@@ -1,33 +1,25 @@
 package main
 
 import (
-	"net/http"
-
-	"github.com/gin-gonic/gin"
+	_ "mice/server/docs"
 )
 
-// structure of a message
-type message struct {
-	ID          string `json:"id"`
-	Message     string `json:"msg"`
-	Source      string `json:"src"`
-	Destination string `json:"dst"`
-}
+const (
+    ServerAddress string = "localhost:4242"
+)
 
-// dataset just as exemple to test endpoints
-var messages = []message{
-	{ID: "1", Message: "Hola chef! Comment ca va?", Source: "chef", Destination: "CHEF"},
-	{ID: "2", Message: "Hola chef, ca va bieng et toi?", Source: "chef", Destination: "CHEF"},
-	{ID: "3", Message: "Ca roule!", Source: "chef", Destination: "CHEF"},
-}
-
-func getMessages(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, messages)
-}
-
+// @title           Mice Server API
+// @version         1.0
+// @host            localhost:4242
+// @BasePath        /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description JWT Authorization header using the Bearer scheme. Example: "Bearer {token}"
 func main() {
-	router := gin.Default()
-	router.GET("/msg", getMessages)
-
-	router.Run("localhost:4242")
+	if err := generateOrLoadKeys(); err != nil {
+        panic("ECDSA key: " + err.Error())
+    }
+    router := setupRouter()
+    router.Run(ServerAddress)
 }

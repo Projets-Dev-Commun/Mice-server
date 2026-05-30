@@ -1,0 +1,223 @@
+basePath: /
+definitions:
+  main.CreateUserRequest:
+    properties:
+      password:
+        type: string
+      role:
+        $ref: '#/definitions/main.Role'
+      username:
+        type: string
+    type: object
+  main.HTTPError:
+    properties:
+      detail:
+        type: string
+      error:
+        type: string
+    type: object
+  main.HTTPSuccess:
+    properties:
+      detail:
+        type: string
+      success:
+        type: string
+    type: object
+  main.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  main.LoginResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      refresh_token:
+        type: string
+      token_type:
+        type: string
+      user:
+        $ref: '#/definitions/main.UserResponse'
+    type: object
+  main.Message:
+    properties:
+      dst:
+        type: string
+      id:
+        type: string
+      msg:
+        type: string
+      src:
+        type: string
+    type: object
+  main.RegisterRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  main.Role:
+    enum:
+    - user
+    - admin
+    type: string
+    x-enum-varnames:
+    - RoleUser
+    - RoleAdmin
+  main.UserResponse:
+    properties:
+      id:
+        type: string
+      role:
+        $ref: '#/definitions/main.Role'
+      username:
+        type: string
+    type: object
+host: localhost:4242
+info:
+  contact: {}
+  title: Mice Server API
+  version: "1.0"
+paths:
+  /admin/users:
+    post:
+      consumes:
+      - application/json
+      description: Create a new user with a specific role, reserved for admins
+      parameters:
+      - description: User information
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/main.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/main.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Create a user (JWT required + Admin role)
+      tags:
+      - admin
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Check user identifiants and return a login response
+      parameters:
+      - description: User identifiants
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/main.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+      summary: Authenticate a user
+      tags:
+      - authentication
+  /messages:
+    get:
+      description: Return all messages
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/main.Message'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Get all messages (JWT required)
+      tags:
+      - message
+  /register:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user with username and password
+      parameters:
+      - description: User identifiants
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/main.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/main.HTTPSuccess'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/main.HTTPError'
+      summary: Register a new user
+      tags:
+      - authentication
+securityDefinitions:
+  BearerAuth:
+    description: 'JWT Authorization header using the Bearer scheme. Example: "Bearer
+      {token}"'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
