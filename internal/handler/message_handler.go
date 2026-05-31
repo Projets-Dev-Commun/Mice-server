@@ -1,15 +1,16 @@
-package main
+package handler
 
 import (
-    "github.com/gin-gonic/gin"
+	"github.com/Projets-Dev-Commun/Mice-server/internal/utils"
+	"github.com/gin-gonic/gin"
 )
 
 // structure of a message
 type Message struct {
-    ID          string `json:"id"`
-    Message     string `json:"msg"`
-    Source      string `json:"src"`
-    Destination string `json:"dst"`
+	ID          string `json:"id"`
+	Message     string `json:"msg"`
+	Source      string `json:"src"`
+	Destination string `json:"dst"`
 }
 
 // dataset just as exemple to test endpoints
@@ -28,6 +29,6 @@ var messages = []Message{
 // @Success      200  {object}   []Message
 // @Security     BearerAuth
 // @Router       /messages [get]
-func getMessages(c *gin.Context) {
-	HTTPResponse.Success(c, HTTPSucOK, messages)
+func GetMessages(c *gin.Context) {
+	utils.HTTPResponse.Success(c, utils.HTTPSucOK, messages)
 }

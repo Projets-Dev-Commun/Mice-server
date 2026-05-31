@@ -1,10 +1,14 @@
 package handler
 
 import (
-	"encoding/json"
+	"errors"
 	"net/http"
 
-	"mice/server/internal/service"
+	"github.com/Projets-Dev-Commun/Mice-server/internal/service"
+	u "github.com/Projets-Dev-Commun/Mice-server/internal/utils"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type UserHandler struct {
@@ -16,35 +20,80 @@ func NewUserHandler(svc service.UserService) *UserHandler {
 }
 
 // GetPublicKeyByUsername manage the GET /users/{username}/public-key route
-func (h *UserHandler) GetPublicKeyByUsername(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) GetPublicKeyByUsername(c *gin.Context) {
 	// Extract URL data
-	username := r.URL.Query().Get("username") // Exemple: /key?username=john
+	username := c.Param("username")
 
 	if username == "" {
-		http.Error(w, "username parameter is required", http.StatusBadRequest)
+		// error handled by gin
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "username parameter is required",
+		})
 		return
 	}
 
 	// Call user service
 	key, err := h.svc.GetUserPublicKey(username)
 	if err != nil {
-		if err.Error() == "username cannot be empty" {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
 		return
 	}
 
-	// JSON response
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	// response encapsulation into a JSON object
-	response := map[string]string{
+	// JSON answer
+	c.JSON(http.StatusOK, gin.H{
 		"username":   username,
 		"public_key": key,
-	}
+	})
+}
 
-	json.NewEncoder(w).Encode(response)
+// CreateUserHandler godoc
+//
+// @Summary      Create a user (JWT required + Admin role)
+// @Description  Create a new user with a specific role, reserved for admins
+// @Tags         admin
+// @Accept       json
+// @Produce      json
+// @Param        body  body      CreateUserRequest  true  "User information"
+// @Success      201   {object}  UserResponse
+// @Failure      400   {object}  HTTPError
+// @Failure      401   {object}  HTTPError
+// @Failure      403   {object}  HTTPError
+// @Failure      409   {object}  HTTPError
+// @Failure      500   {object}  HTTPError
+// @Security     BearerAuth
+// @Router       /admin/users [post]
+func CreateUserHandler(c *gin.Context) {
+	var req u.CreateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.Username == "" {
+		u.HTTPResponse.Fail(c, u.HTTPErrBadRequest)
+		return
+	}
+	if !req.Role.IsValid() {
+		u.HTTPResponse.Fail(c, u.HTTPErrBadRequest.WithDetail("Invalid role"))
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), BcryptCost)
+	if err != nil {
+		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
+		return
+	}
+	err = service.AddUser(
+		u.User{
+			ID:       uuid.New().String(),
+			Username: req.Username,
+			Password: string(hash),
+			Role:     req.Role,
+		},
+	)
+	switch {
+	case errors.Is(err, u.ErrAlreadyExists):
+		u.HTTPResponse.Fail(c, u.HTTPErrAlreadyExists.WithDetail("User"))
+		return
+	case err != nil:
+		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
+		return
+	}
+	u.HTTPResponse.Success(c, u.HTTPSucCreated.WithDetail("User"))
 }
