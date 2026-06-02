@@ -171,11 +171,11 @@ func AdminOnly() gin.HandlerFunc {
 // @Tags         authentication
 // @Accept       json
 // @Produce      json
-// @Param        body  body      RegisterRequest     true  "User identifiants"
-// @Success      200   {object}  HTTPSuccess
-// @Failure      400   {object}  HTTPError
-// @Failure      409   {object}  HTTPError
-// @Failure      500   {object}  HTTPError
+// @Param        body  body      u.RegisterRequest     true  "User identifiants"
+// @Success      200   {object}  u.HTTPSuccess
+// @Failure      400   {object}  u.HTTPError
+// @Failure      409   {object}  u.HTTPError
+// @Failure      500   {object}  u.HTTPError
 // @Router       /register [post]
 func RegisterHandler(c *gin.Context) {
 	var req u.RegisterRequest
@@ -214,11 +214,11 @@ func RegisterHandler(c *gin.Context) {
 // @Tags         authentication
 // @Accept       json
 // @Produce      json
-// @Param        body  body      LoginRequest   true  "User identifiants"
-// @Success      200   {object}  LoginResponse
-// @Failure      400   {object}  HTTPError
-// @Failure      401   {object}  HTTPError
-// @Failure      500   {object}  HTTPError
+// @Param        body  body      u.LoginRequest   true  "User identifiants"
+// @Success      200   {object}  u.LoginResponse
+// @Failure      400   {object}  u.HTTPError
+// @Failure      401   {object}  u.HTTPError
+// @Failure      500   {object}  u.HTTPError
 // @Router       /login [post]
 func LoginHandler(c *gin.Context) {
 	var req u.LoginRequest

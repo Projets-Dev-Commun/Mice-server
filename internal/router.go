@@ -2,6 +2,7 @@
 package internal
 
 import (
+	_ "github.com/Projets-Dev-Commun/Mice-server/docs"
 	"github.com/Projets-Dev-Commun/Mice-server/internal/handler"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
@@ -41,12 +42,12 @@ func register(group *gin.RouterGroup, routes []Route) {
 
 func SetupRouter() *gin.Engine {
 	router := gin.Default()
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	tree := Route{
 		Path: "/",
 		Routes: []Route{
 			{Path: "register", Method: MethodPOST, Handler: handler.RegisterHandler},
 			{Path: "login", Method: MethodPOST, Handler: handler.LoginHandler},
-			{Path: "swagger/*any", Method: MethodGET, Handler: ginSwagger.WrapHandler(swaggerFiles.Handler)},
 			{
 				Path:        "messages",
 				Middlewares: []gin.HandlerFunc{handler.AuthMiddleware()},
