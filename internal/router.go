@@ -2,6 +2,7 @@
 package internal
 
 import (
+	_ "github.com/Projets-Dev-Commun/Mice-server/docs"
 	"github.com/Projets-Dev-Commun/Mice-server/internal/handler"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"

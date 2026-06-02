@@ -10,6 +10,15 @@ import (
 	"github.com/Projets-Dev-Commun/Mice-server/internal/handler"
 )
 
+// @title           Mice Server API
+// @version         1.0
+// @description     Mice Server API
+// @host            localhost:4242
+// @BasePath        /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and your JWT token
 func main() {
 
 	if err := handler.GenerateOrLoadKeys(); err != nil {

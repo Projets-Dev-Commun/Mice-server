@@ -55,13 +55,13 @@ func (h *UserHandler) GetPublicKeyByUsername(c *gin.Context) {
 // @Tags         admin
 // @Accept       json
 // @Produce      json
-// @Param        body  body      CreateUserRequest  true  "User information"
-// @Success      201   {object}  UserResponse
-// @Failure      400   {object}  HTTPError
-// @Failure      401   {object}  HTTPError
-// @Failure      403   {object}  HTTPError
-// @Failure      409   {object}  HTTPError
-// @Failure      500   {object}  HTTPError
+// @Param        body  body      u.CreateUserRequest  true  "User information"
+// @Success      201   {object}  u.UserResponse
+// @Failure      400   {object}  u.HTTPError
+// @Failure      401   {object}  u.HTTPError
+// @Failure      403   {object}  u.HTTPError
+// @Failure      409   {object}  u.HTTPError
+// @Failure      500   {object}  u.HTTPError
 // @Security     BearerAuth
 // @Router       /admin/users [post]
 func CreateUserHandler(c *gin.Context) {
