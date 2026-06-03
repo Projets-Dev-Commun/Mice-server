@@ -1,163 +1,66 @@
 package handler
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"errors"
 	"fmt"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
-	"golang.org/x/crypto/bcrypt"
 
 	s "github.com/Projets-Dev-Commun/Mice-server/internal/service"
-	u "github.com/Projets-Dev-Commun/Mice-server/internal/utils"
-	"github.com/google/uuid"
+	"github.com/Projets-Dev-Commun/Mice-server/internal/utils"
 )
 
-// ── Constantes ────────────────────────────────────────────────────────────────
-
-const (
-	JWTIssuer                 = "my-go-server"
-	JWTAudience               = "my-go-client"
-	JWTAccessDuration         = 15 * time.Minute
-	JWTType                   = "Bearer"
-	JWTBearerPrefix           = JWTType + " "
-	JWTBearerPrefixLen        = len(JWTBearerPrefix)
-	BcryptCost                = bcrypt.DefaultCost
-	ConstantTimeSleepDuration = 100 * time.Millisecond
-	JTIByteLength             = 16
-	GinContextKeyClaims       = "claims"
-)
-
-// ── ECDSA Keys ────────────────────────────────────────────────────────────────
-
-var (
-	ecPrivateKey *ecdsa.PrivateKey
-	ecPublicKey  *ecdsa.PublicKey
-)
-
-func GenerateOrLoadKeys() error {
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return err
-	}
-	ecPrivateKey = key
-	ecPublicKey = &key.PublicKey
-	return nil
+type SessionHandler struct {
+	sessionService s.SessionService
 }
 
-// ── Claims ────────────────────────────────────────────────────────────────────
-
-type AppClaims struct {
-	jwt.RegisteredClaims
-	Role u.Role `json:"role"`
+func NewSessionHandler(sessionService s.SessionService) *SessionHandler {
+	return &SessionHandler{sessionService: sessionService}
 }
 
-// ── Token Generation ───────────────────────────────────────────────────────
-
-func generateJTI() string {
-	b := make([]byte, JTIByteLength)
-	rand.Read(b)
-	return fmt.Sprintf("%x", b)
-}
-
-func generateLoginResponse(user u.User) (u.LoginResponse, error) {
-	now := time.Now()
-	claims := AppClaims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    JWTIssuer,
-			Subject:   user.Username,
-			Audience:  jwt.ClaimStrings{JWTAudience},
-			ExpiresAt: jwt.NewNumericDate(now.Add(JWTAccessDuration)),
-			IssuedAt:  jwt.NewNumericDate(now),
-			NotBefore: jwt.NewNumericDate(now),
-			ID:        generateJTI(),
-		},
-		Role: user.Role,
+// GetClaims get claims injected by AuthMiddleware.
+func (h *SessionHandler) getClaims(c *gin.Context) (*s.AppClaims, bool) {
+	val, exists := c.Get(s.GinContextKeyClaims)
+	if !exists {
+		return nil, false
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
-	signed, err := token.SignedString(ecPrivateKey)
-	if err != nil {
-		return u.LoginResponse{}, err
-	}
-	return u.LoginResponse{
-		AccessToken: signed,
-		TokenType:   JWTType,
-		ExpiresIn:   int(JWTAccessDuration.Seconds()),
-		User:        u.ToUserResponse(user),
-	}, nil
-}
-
-// ── Token Parsing ──────────────────────────────────────────────────────────
-
-func parseToken(tokenStr string) (*AppClaims, error) {
-	token, err := jwt.ParseWithClaims(
-		tokenStr,
-		&AppClaims{},
-		func(t *jwt.Token) (interface{}, error) {
-			if _, ok := t.Method.(*jwt.SigningMethodECDSA); !ok {
-				return nil, errors.New("unexpected signature algorithm")
-			}
-			return ecPublicKey, nil
-		},
-		jwt.WithIssuer(JWTIssuer),
-		jwt.WithAudience(JWTAudience),
-		jwt.WithExpirationRequired(),
-		jwt.WithStrictDecoding(),
-	)
-	if err != nil || !token.Valid {
-		return nil, errors.New("invalid token")
-	}
-	claims, ok := token.Claims.(*AppClaims)
-	if !ok {
-		return nil, errors.New("invalid claims")
-	}
-	return claims, nil
+	claims, ok := val.(*s.AppClaims)
+	return claims, ok
 }
 
 // ── Middleware Gin ────────────────────────────────────────────────────────────
 
 // AuthMiddleware check JWT and inject claims in the Gin context.
-func AuthMiddleware() gin.HandlerFunc {
+func (h *SessionHandler) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
-		if len(authHeader) <= JWTBearerPrefixLen {
-			u.HTTPResponse.Abort(c, u.HTTPErrUnauthorized.WithDetail("Missing token"))
+		if len(authHeader) <= s.JWTBearerPrefixLen {
+			utils.HTTPResponse.Abort(c, fmt.Errorf("%w: Missing token", utils.ErrUnauthorized))
 			return
 		}
-		tokenStr := authHeader[JWTBearerPrefixLen:]
-		claims, err := parseToken(tokenStr)
+		tokenStr := authHeader[s.JWTBearerPrefixLen:]
+		claims, err := h.sessionService.ParseToken(tokenStr)
 		if err != nil {
-			u.HTTPResponse.Abort(c, u.HTTPErrUnauthorized.WithDetail("Invalid token"))
+			utils.HTTPResponse.Abort(c, err)
 			return
 		}
 		// Inject claims for next handlers
-		c.Set(GinContextKeyClaims, claims)
+		c.Set(s.GinContextKeyClaims, claims)
 		c.Next()
 	}
-}
-
-// GetClaims get claims injected by AuthMiddleware.
-func GetClaims(c *gin.Context) (*AppClaims, bool) {
-	val, exists := c.Get(GinContextKeyClaims)
-	if !exists {
-		return nil, false
-	}
-	claims, ok := val.(*AppClaims)
-	return claims, ok
 }
 
 // ── Authentication Handlers ───────────────────────────────────────────────
 
 // Checks whether the requester is an admin
-func AdminOnly() gin.HandlerFunc {
+func (h *SessionHandler) AdminOnly() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		claims, ok := GetClaims(c)
-		if !ok || claims.Role != u.RoleAdmin {
-			u.HTTPResponse.Abort(c, u.HTTPErrForbidden)
+		claims, ok := h.getClaims(c)
+		if !ok {
+			utils.HTTPResponse.Abort(c, utils.ErrForbidden)
+			return
+		}
+		if claims.Role != utils.RoleAdmin {
+			utils.HTTPResponse.Abort(c, fmt.Errorf("%w: Impossible action with your role", utils.ErrForbidden))
 			return
 		}
 		c.Next()
@@ -171,40 +74,23 @@ func AdminOnly() gin.HandlerFunc {
 // @Tags         authentication
 // @Accept       json
 // @Produce      json
-// @Param        body  body      u.RegisterRequest     true  "User identifiants"
-// @Success      200   {object}  u.HTTPSuccess
-// @Failure      400   {object}  u.HTTPError
-// @Failure      409   {object}  u.HTTPError
-// @Failure      500   {object}  u.HTTPError
+// @Param        body  body      utils.RegisterRequest     true  "User identifiants"
+// @Success      200   {object}  utils.HTTPSuccess
+// @Failure      400   {object}  utils.HTTPError
+// @Failure      409   {object}  utils.HTTPError
+// @Failure      500   {object}  utils.HTTPError
 // @Router       /register [post]
-func RegisterHandler(c *gin.Context) {
-	var req u.RegisterRequest
-	if err := c.ShouldBindJSON(&req); err != nil || req.Username == "" {
-		u.HTTPResponse.Fail(c, u.HTTPErrBadRequest)
+func (h *SessionHandler) RegisterHandler(c *gin.Context) {
+	var req utils.RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.HTTPResponse.Fail(c, utils.ErrBadRequest)
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), BcryptCost)
-	if err != nil {
-		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
+	if err := h.sessionService.RegisterUser(req); err != nil {
+		utils.HTTPResponse.Fail(c, err)
 		return
 	}
-	err = s.AddUser(
-		u.User{
-			ID:       uuid.New().String(),
-			Username: req.Username,
-			Password: string(hash),
-			Role:     u.RoleUser,
-		},
-	)
-	switch {
-	case errors.Is(err, u.ErrAlreadyExists):
-		u.HTTPResponse.Fail(c, u.HTTPErrAlreadyExists.WithDetail("User"))
-		return
-	case err != nil:
-		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
-		return
-	}
-	u.HTTPResponse.Success(c, u.HTTPSucCreated.WithDetail("User"))
+	utils.HTTPResponse.Success(c, utils.SucCreated)
 }
 
 // LoginHandler godoc
@@ -214,37 +100,22 @@ func RegisterHandler(c *gin.Context) {
 // @Tags         authentication
 // @Accept       json
 // @Produce      json
-// @Param        body  body      u.LoginRequest   true  "User identifiants"
-// @Success      200   {object}  u.LoginResponse
-// @Failure      400   {object}  u.HTTPError
-// @Failure      401   {object}  u.HTTPError
-// @Failure      500   {object}  u.HTTPError
+// @Param        body  body      utils.LoginRequest   true  "User identifiants"
+// @Success      200   {object}  utils.LoginResponse
+// @Failure      400   {object}  utils.HTTPError
+// @Failure      401   {object}  utils.HTTPError
+// @Failure      500   {object}  utils.HTTPError
 // @Router       /login [post]
-func LoginHandler(c *gin.Context) {
-	var req u.LoginRequest
+func (h *SessionHandler) LoginHandler(c *gin.Context) {
+	var req utils.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		u.HTTPResponse.Fail(c, u.HTTPErrBadRequest)
+		utils.HTTPResponse.Fail(c, utils.ErrBadRequest)
 		return
 	}
-	user, err := s.FindUserByUsername(req.Username)
-	switch {
-	case errors.Is(err, u.ErrNotFound):
-		time.Sleep(ConstantTimeSleepDuration)
-		u.HTTPResponse.Fail(c, u.HTTPErrUnauthorized.WithDetail("Invalid identifiants"))
-		return
-	case err != nil:
-		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)) != nil {
-		time.Sleep(ConstantTimeSleepDuration)
-		u.HTTPResponse.Fail(c, u.HTTPErrUnauthorized.WithDetail("Invalid identifiants"))
-		return
-	}
-	response, err := generateLoginResponse(user)
+	response, err := h.sessionService.LoginUser(req)
 	if err != nil {
-		u.HTTPResponse.Fail(c, u.HTTPErrInternalServer)
+		utils.HTTPResponse.Fail(c, err)
 		return
 	}
-	u.HTTPResponse.Success(c, u.HTTPSucOK, response)
+	utils.HTTPResponse.Success(c, utils.SucOK, *response)
 }

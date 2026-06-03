@@ -1,72 +1,98 @@
 package utils
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
+// HTTPError is used for Swagger documentation only
 type HTTPError struct {
-	Code   int    `json:"-"`
 	Error  string `json:"error"`
 	Detail string `json:"detail,omitempty"`
 }
 
-func (e HTTPError) WithDetail(detail string) HTTPError {
-	e.Detail = detail
-	return e
-}
-
+// HTTPSuccess is used for Swagger documentation only
 type HTTPSuccess struct {
-	Code    int    `json:"-"`
 	Success string `json:"success,omitempty"`
-	Detail  string `json:"detail,omitempty"`
 }
 
-func (e HTTPSuccess) WithDetail(message string) HTTPSuccess {
-	e.Detail = message
-	return e
+// ── Sentinel errors → HTTP status mapping ────────────────────────────────────
+
+var errToHTTP = map[error]int{
+	ErrNotFound:       http.StatusNotFound,
+	ErrAlreadyExists:  http.StatusConflict,
+	ErrBadRequest:     http.StatusBadRequest,
+	ErrForbidden:      http.StatusForbidden,
+	ErrUnauthorized:   http.StatusUnauthorized,
+	ErrInternalServer: http.StatusInternalServerError,
 }
 
-// ── Errors defined ───────────────────────────────────────────────────────
+var sucToHTTP = map[success]int{
+	SucOK:      http.StatusOK,
+	SucCreated: http.StatusCreated,
+}
 
-var (
-	HTTPErrBadRequest     = HTTPError{Code: http.StatusBadRequest, Error: "Bad request"}
-	HTTPErrUnauthorized   = HTTPError{Code: http.StatusUnauthorized, Error: "Unauthorized"}
-	HTTPErrAlreadyExists  = HTTPError{Code: http.StatusConflict, Error: "Already exists"}
-	HTTPErrInternalServer = HTTPError{Code: http.StatusInternalServerError, Error: "Internal server error"}
-	HTTPErrForbidden      = HTTPError{Code: http.StatusForbidden, Error: "Forbidden"}
-)
+// ── Response bodies ───────────────────────────────────────────────────────────
 
-// ── Success defined ─────────────────────────────────────────────────────────
+type errorBody struct {
+	Error  string `json:"error"`
+	Detail string `json:"detail,omitempty"`
+}
 
-var (
-	HTTPSucOK      = HTTPSuccess{Code: http.StatusOK}
-	HTTPSucCreated = HTTPSuccess{Code: http.StatusCreated, Success: "Created"}
-)
+type successBody struct {
+	Success string `json:"success,omitempty"`
+}
 
-// ── Namespace HTTPResponse ────────────────────────────────────────────────────────
+// ── Namespace HTTPResponse ────────────────────────────────────────────────────
 
 type httpresponse struct{}
 
 var HTTPResponse = httpresponse{}
 
-func (httpresponse) Success(c *gin.Context, status HTTPSuccess, payload ...any) {
-	if len(payload) > 0 && payload[0] != nil {
-		c.JSON(status.Code, payload[0])
-	} else if status.Success != "" {
-		c.JSON(status.Code, status)
-	} else {
-		c.Status(status.Code)
+func (httpresponse) Fail(c *gin.Context, err error) {
+	code, body := resolveError(err)
+	c.JSON(code, body)
+}
+
+func (httpresponse) Abort(c *gin.Context, err error) {
+	code, body := resolveError(err)
+	c.AbortWithStatusJSON(code, body)
+}
+
+func (httpresponse) Success(c *gin.Context, suc success, payload ...any) {
+	code, ok := sucToHTTP[suc]
+	if !ok {
+		code = http.StatusOK
 	}
+	if len(payload) > 0 && payload[0] != nil {
+		c.JSON(code, payload[0])
+		return
+	}
+	c.JSON(code, successBody{Success: string(suc)})
 }
 
-func (httpresponse) Fail(c *gin.Context, err HTTPError) {
-	c.JSON(err.Code, err)
-}
+// ── Internal resolver ─────────────────────────────────────────────────────────
 
-func (httpresponse) Abort(c *gin.Context, err HTTPError) {
-	c.AbortWithStatusJSON(err.Code, err)
+func resolveError(err error) (int, errorBody) {
+	code := http.StatusInternalServerError
+
+	for key, value := range errToHTTP {
+		if errors.Is(err, key) {
+			code = value
+			break
+		}
+	}
+
+	// Simple case : return u.ErrBadRequest
+	// Error: "bad request", Detail: ""
+	//
+	// Wrapped case : return fmt.Errorf("%w: username is required", u.ErrBadRequest)
+	// Error: "bad request", Detail: "username is required"
+	unwrapped := errors.Unwrap(err)
+	if unwrapped != nil {
+		return code, errorBody{Error: unwrapped.Error(), Detail: err.Error()}
+	}
+	return code, errorBody{Error: err.Error()}
 }

@@ -1,16 +1,25 @@
 package service
 
 import (
-	"errors"
-	"sync"
+	"fmt"
 
 	r "github.com/Projets-Dev-Commun/Mice-server/internal/repository"
 	u "github.com/Projets-Dev-Commun/Mice-server/internal/utils"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+)
+
+const (
+	BcryptCost = bcrypt.DefaultCost
 )
 
 // UserService define the contract (interface) for the server logic on users
 type UserService interface {
 	GetUserPublicKey(username string) (string, error)
+	Register(req u.RegisterRequest) error
+	Create(req u.CreateUserRequest) error
+	DeleteById(id string) error
+	FindByUsername(username string) (*u.User, error)
 }
 
 // userServiceImpl is the real structure used
@@ -27,7 +36,7 @@ func NewUserService(repo r.UserRepo) UserService {
 func (s *userServiceImpl) GetUserPublicKey(username string) (string, error) {
 	// Logic Validation
 	if username == "" {
-		return "", errors.New("username cannot be empty")
+		return "", fmt.Errorf("%w: UserName cannot be empty", u.ErrBadRequest)
 	}
 
 	// Call to the Repository (via the interface)
@@ -39,60 +48,52 @@ func (s *userServiceImpl) GetUserPublicKey(username string) (string, error) {
 
 	// Check if key is empty to return specific error
 	if key == "" {
-		return "", errors.New("public key not found")
+		return "", fmt.Errorf("%w: Public key", u.ErrNotFound)
 	}
 
 	return key, nil
 }
 
-// ── JSON Files Storage ─────────────────────────────────────────────────────
-var mu sync.RWMutex
-
-// Find a user by username
-func findUserByUsernameUnsafe(username string, users map[string]u.User) (u.User, bool) {
-	for _, u := range users {
-		if u.Username == username {
-			return u, true
-		}
+func (s *userServiceImpl) Register(req u.RegisterRequest) error {
+	if req.Username == "" {
+		return fmt.Errorf("%w: UserName cannot be empty", u.ErrBadRequest)
 	}
-	return u.User{}, false
-}
-
-// Add a new user (lock)
-func AddUser(user u.User) error {
-	mu.Lock()
-	defer mu.Unlock()
-
-	users, err := r.ReadUsers()
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), BcryptCost)
 	if err != nil {
 		return err
 	}
-	if _, exists := findUserByUsernameUnsafe(user.Username, users); exists {
-		return u.ErrAlreadyExists
-	}
-	users[user.ID] = user
-	return r.WriteUsers(users)
+	return create(s, req.Username, hash, u.RoleUser)
 }
 
-// Find a user by username (lock)
-func FindUserByUsername(username string) (u.User, error) {
-	mu.RLock()
-	defer mu.RUnlock()
-
-	users, err := r.ReadUsers()
+func (s *userServiceImpl) Create(req u.CreateUserRequest) error {
+	if req.Username == "" {
+		return fmt.Errorf("%w: UserName cannot be empty", u.ErrBadRequest)
+	}
+	if !req.Role.IsValid() {
+		return fmt.Errorf("%w: Invalid role", u.ErrBadRequest)
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), BcryptCost)
 	if err != nil {
-		return u.User{}, err
+		return err
 	}
-	usr, exists := findUserByUsernameUnsafe(username, users)
-	if !exists {
-		return u.User{}, u.ErrNotFound
-	}
-	return usr, nil
+	return create(s, req.Username, hash, req.Role)
 }
 
-// Get all users (lock)
-func getUsers() (map[string]u.User, error) {
-	mu.RLock()
-	defer mu.RUnlock()
-	return r.ReadUsers()
+func create(s *userServiceImpl, newUsername string, newHash []byte, newRole u.Role) error {
+	return s.repo.Create(
+		u.User{
+			ID:       uuid.New().String(),
+			Username: newUsername,
+			Password: string(newHash),
+			Role:     newRole,
+		},
+	)
+}
+
+func (s *userServiceImpl) DeleteById(id string) error {
+	return s.repo.DeleteById(id)
+}
+
+func (s *userServiceImpl) FindByUsername(username string) (*u.User, error) {
+	return s.repo.FindByUsername(username)
 }

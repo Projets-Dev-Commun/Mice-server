@@ -8,6 +8,9 @@ import (
 	"github.com/Projets-Dev-Commun/Mice-server/internal"
 	"github.com/Projets-Dev-Commun/Mice-server/internal/config"
 	"github.com/Projets-Dev-Commun/Mice-server/internal/handler"
+	r "github.com/Projets-Dev-Commun/Mice-server/internal/repository"
+	"github.com/Projets-Dev-Commun/Mice-server/internal/service"
+	s "github.com/Projets-Dev-Commun/Mice-server/internal/service"
 )
 
 // @title           Mice Server API
@@ -21,7 +24,21 @@ import (
 // @description Type "Bearer" followed by a space and your JWT token
 func main() {
 
-	if err := handler.GenerateOrLoadKeys(); err != nil {
+	// 1. DB
+	db, err := r.NewDB("mice.db")
+
+	// 2. Repositories
+	userRepo := r.NewUserRepo(db)
+
+	// 3. Services (inject dependencies)
+	userService := s.NewUserService(userRepo)
+	sessionService := s.NewSessionService(userService)
+
+	// 4. Handlers
+	userHandler := handler.NewUserHandler(userService)
+	sessionHandler := handler.NewSessionHandler(sessionService)
+
+	if err := service.GenerateOrLoadKeys(); err != nil {
 		panic("ECDSA key: " + err.Error())
 	}
 
@@ -45,7 +62,8 @@ func main() {
 	     api.GET("/users/:username/public-key", userHandler.GetPublicKeyByUsername)
 	  }*/
 
-	router := internal.SetupRouter()
+	// 5. Router
+	router := internal.SetupRouter(sessionHandler, userHandler)
 
 	// Start server
 	log.Printf("Starting server in %s mode on port %s", cfg.Env, cfg.Port)
