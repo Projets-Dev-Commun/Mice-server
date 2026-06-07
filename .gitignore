@@ -38,3 +38,6 @@ users.json
 docs/docs.go
 docs/swagger.json
 docs/swagger.yaml
+
+# Database
+mice.db

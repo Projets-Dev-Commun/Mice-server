@@ -5,6 +5,10 @@ import (
 )
 
 var (
-	ErrAlreadyExists = errors.New("Already exists")
-	ErrNotFound      = errors.New("Not found")
+	ErrNotFound       = errors.New("not found")
+	ErrAlreadyExists  = errors.New("already exists")
+	ErrBadRequest     = errors.New("bad request")
+	ErrForbidden      = errors.New("forbidden")
+	ErrUnauthorized   = errors.New("unauthorized")
+	ErrInternalServer = errors.New("internal server")
 )

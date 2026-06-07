@@ -13,8 +13,8 @@ Mice-server/
 │   ├── handler/             # http handlers & middlewares
 │   ├── repository/          # SQL queries
 │   ├── service/             # business logic
-│   └── utils/               # shared utilities (dto, errors, responses...)
-├── router.go                # route tree
+│   ├── utils/               # shared utilities (dto, errors, responses...)
+│   └── router.go            # route tree
 ├── .env                     # not commited, see .env.example
 ├── go.mod
 └── go.sum
@@ -29,7 +29,7 @@ http -> handler <-> service <-> repository
 
 ### Prerequisites
 - Go 1.26.3
-- [swag](https://github.com/swaggo/swag) CLI : `go install github.com/swaggo/swag/cmd/swag@latest`
+- [swag](https://github.com/swaggo/swag) CLI : `go install github.com/swaggo/swag/cmd/swag@v1.16.6`
 
 ### Setup
 ```bash
@@ -40,12 +40,12 @@ go mod tidy
 cp .env.example .env
 
 # 3. Generate Swagger docs
-swag init -g cmd/api/main.go --dir .,cmd/api,internal/handler,internal/utils --output docs
+swag init -g cmd/api/main.go --parseDependency --parseInternal --output docs
 
 # 4. Run the server
 go run ./cmd/api
 
-# Or Compile and run the server
+# Or compile and run
 go build -o server.exe ./cmd/api
 ./server.exe
 ```

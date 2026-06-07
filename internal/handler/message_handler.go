@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"github.com/Projets-Dev-Commun/Mice-server/internal/utils"
+	u "github.com/Projets-Dev-Commun/Mice-server/internal/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -30,5 +30,5 @@ var messages = []Message{
 // @Security     BearerAuth
 // @Router       /messages [get]
 func GetMessages(c *gin.Context) {
-	utils.HTTPResponse.Success(c, utils.HTTPSucOK, messages)
+	u.HTTPResponse.Success(c, u.SucOK, messages)
 }

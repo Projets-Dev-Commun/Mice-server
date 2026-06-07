@@ -40,29 +40,32 @@ func register(group *gin.RouterGroup, routes []Route) {
 	}
 }
 
-func SetupRouter() *gin.Engine {
+func SetupRouter(
+	sessionHandler *handler.SessionHandler,
+	userHandler *handler.UserHandler,
+) *gin.Engine {
 	router := gin.Default()
 	tree := Route{
 		Path: "/",
 		Routes: []Route{
-			{Path: "register", Method: MethodPOST, Handler: handler.RegisterHandler},
-			{Path: "login", Method: MethodPOST, Handler: handler.LoginHandler},
+			{Path: "register", Method: MethodPOST, Handler: sessionHandler.RegisterHandler},
+			{Path: "login", Method: MethodPOST, Handler: sessionHandler.LoginHandler},
 			{Path: "swagger/*any", Method: MethodGET, Handler: ginSwagger.WrapHandler(swaggerFiles.Handler)},
 			{
 				Path:        "messages",
-				Middlewares: []gin.HandlerFunc{handler.AuthMiddleware()},
+				Middlewares: []gin.HandlerFunc{sessionHandler.AuthMiddleware()},
 				Routes: []Route{
 					{Method: MethodGET, Path: "", Handler: handler.GetMessages},
 				},
 			},
 			{
 				Path:        "admin",
-				Middlewares: []gin.HandlerFunc{handler.AuthMiddleware(), handler.AdminOnly()},
+				Middlewares: []gin.HandlerFunc{sessionHandler.AuthMiddleware(), sessionHandler.AdminOnly()},
 				Routes: []Route{
 					{
 						Path: "users",
 						Routes: []Route{
-							{Method: MethodPOST, Path: "", Handler: handler.CreateUserHandler},
+							{Method: MethodPOST, Path: "", Handler: userHandler.CreateUserHandler},
 						},
 					},
 				},
