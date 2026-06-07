@@ -1,0 +1,18 @@
+# Normalisation globale — LF partout
+* text=auto eol=lf
+
+# Fichiers Go et config
+*.go   text eol=lf
+*.mod  text eol=lf
+*.sum  text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+
+# Binaires — pas de conversion
+*.exe  binary
+*.dll  binary
+*.so   binary
+*.png  binary
+*.jpg  binary
