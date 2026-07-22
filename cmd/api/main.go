@@ -26,6 +26,9 @@ func main() {
 
 	// 1. DB
 	db, err := r.NewDB("mice.db")
+	if err != nil {
+		log.Fatalf("Failed to create/load db !")
+	}
 
 	// 2. Repositories
 	userRepo := r.NewUserRepo(db)
