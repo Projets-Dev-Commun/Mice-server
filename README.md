@@ -41,6 +41,7 @@ cp .env.example .env
 
 # 3. Generate Swagger docs
 swag init -g cmd/api/main.go --parseDependency --parseInternal --output docs
+# if error on the swag command, install the binary thourgh https://github.com/swaggo/swag and put it in /usr/bin/ (only for linux)
 
 # 4. Run the server
 go run ./cmd/api
