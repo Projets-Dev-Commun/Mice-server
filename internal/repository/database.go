@@ -24,8 +24,14 @@ func createTables(db *sql.DB) error {
             username TEXT UNIQUE NOT NULL,
             password TEXT NOT NULL,
             role     TEXT NOT NULL
-        );
-    `}
+        );`,
+		`CREATE TABLE IF NOT EXISTS messages (
+			id		TEXT PRIMARY KEY,
+			source	TEXT NOT NULL,
+			target	TEXT NOT NULL,
+			message	TEXT NOT NULL
+		)`,
+	}
 	for _, query := range queries {
 		if _, err := db.Exec(query); err != nil {
 			return err
