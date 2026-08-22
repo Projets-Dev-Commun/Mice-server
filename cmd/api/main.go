@@ -64,6 +64,7 @@ func main() {
 
 	// 5. Router
 	router := internal.SetupRouter(sessionHandler, userHandler)
+	router.SetTrustedProxies(nil)
 
 	// Start server
 	log.Printf("Starting server in %s mode on port %s", cfg.Env, cfg.Port)

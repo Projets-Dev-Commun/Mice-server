@@ -3,12 +3,29 @@ package service
 import (
 	"errors"
 	"testing"
+
+	"github.com/Projets-Dev-Commun/Mice-server/internal/utils"
 )
 
 // fakeUserRepo is a false repository.UserRepo implementation for tests
 type fakeUserRepo struct {
 	// data store in memory instead of the DB
 	users map[string]string
+}
+
+// Create implements [repository.UserRepo].
+func (f *fakeUserRepo) Create(u utils.User) error {
+	panic("unimplemented")
+}
+
+// DeleteById implements [repository.UserRepo].
+func (f *fakeUserRepo) DeleteById(id string) error {
+	panic("unimplemented")
+}
+
+// FindByUsername implements [repository.UserRepo].
+func (f *fakeUserRepo) FindByUsername(username string) (*utils.User, error) {
+	panic("unimplemented")
 }
 
 // Implémentation de l'interface UserRepo
